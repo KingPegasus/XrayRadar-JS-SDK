@@ -1,0 +1,75 @@
+{
+  "name": "@xrayradar/react-native",
+  "version": "0.2.1",
+  "description": "XrayRadar SDK for React Native and Expo - global error handler, promise rejections, offline queue, device context, ErrorBoundary",
+  "keywords": [
+    "xrayradar",
+    "error-tracking",
+    "observability",
+    "monitoring",
+    "sdk",
+    "react-native",
+    "expo",
+    "crash-reporting",
+    "error-boundary",
+    "typescript"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "react-native": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./dist/index.js",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs,esm --dts --clean --external react --external react-native",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src",
+    "clean": "rm -rf dist"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.72.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@xrayradar/core": "*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KingPegasus/XrayRadar-JS-SDK.git"
+  },
+  "homepage": "https://rhymesolutions.com/work/xrayradar",
+  "bugs": {
+    "url": "https://github.com/KingPegasus/XrayRadar-JS-SDK/issues"
+  },
+  "author": {
+    "name": "Rhyme Solutions",
+    "url": "https://rhymesolutions.com"
+  }
+}
