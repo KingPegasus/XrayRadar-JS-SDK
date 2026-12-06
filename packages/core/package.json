@@ -1,6 +1,6 @@
 {
   "name": "@xrayradar/core",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "XrayRadar SDK core - types, scope, breadcrumbs, transport interface",
   "keywords": [
     "xrayradar",

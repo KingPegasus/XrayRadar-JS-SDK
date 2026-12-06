@@ -1,6 +1,6 @@
 {
   "name": "@xrayradar/react-native",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "XrayRadar SDK for React Native and Expo - global error handler, promise rejections, offline queue, device context, ErrorBoundary",
   "keywords": [
     "xrayradar",
@@ -51,7 +51,7 @@
     }
   },
   "dependencies": {
-    "@xrayradar/core": "^0.2.1"
+    "@xrayradar/core": "^1.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
