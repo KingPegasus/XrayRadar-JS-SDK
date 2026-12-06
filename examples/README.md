@@ -100,3 +100,22 @@ NEXT_PUBLIC_XRAYRADAR_AUTH_TOKEN=your_token
 ```
 
 **Note:** Next.js requires `NEXT_PUBLIC_` prefix for client-accessible env vars. You can use the same DSN/token for both server and client, or use different ones. Restart the dev server after changing `.env.local`.
+
+## React Native (Expo)
+
+Expo app with buttons for every capture path in `@xrayradar/react-native` (handled exception, message, fetch breadcrumbs, unhandled rejection, ErrorBoundary, uncaught error, navigation). Needs a native build, not Expo Go.
+
+```bash
+cd react-native-expo
+npm install
+npm run android            # or: npm run android:release, npm run ios
+```
+
+**Set environment variables** in `react-native-expo/.env.local` (git-ignored). On the Android emulator, use `10.0.2.2` for your computer's `localhost`:
+
+```bash
+EXPO_PUBLIC_XRAYRADAR_DSN=http://10.0.2.2:8001/your_project_id
+EXPO_PUBLIC_XRAYRADAR_AUTH_TOKEN=your_token_here
+```
+
+See [react-native-expo/README.md](react-native-expo/README.md) for details.
