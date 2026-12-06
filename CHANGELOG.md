@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-07
+
+### Added
+
+- **@xrayradar/react-native**: new SDK for React Native and Expo (JavaScript errors only; native crashes are not captured yet). Requires React Native 0.72+ and React 18+.
+  - Uncaught JS errors through `ErrorUtils`. In release builds, a fatal error is saved before React Native lets the app crash, and sent on the next launch if it could not go out in time.
+  - Unhandled promise rejections on Hermes. On Expo web, the window's `error` and `unhandledrejection` events.
+  - `ErrorBoundary` and `XrayRadarProvider` for React Native.
+  - Device, OS and runtime context (model, manufacturer, OS version, screen size, React Native version, JS engine), shown in the dashboard's Device panel. A `device` option fills in what React Native cannot read, such as the exact iPhone model.
+  - Breadcrumbs for console calls, `fetch` requests (query strings removed), foreground/background changes, and screen changes with React Navigation or expo-router (`trackNavigationContainer`).
+  - Offline queue: events that could not be sent are retried when the app returns to the foreground and on the next launch. Pass a storage such as AsyncStorage to keep them across restarts. An event is given up after 5 server errors or 7 days, and the saved queue stays under about 1 MB.
+  - Stack traces from Hermes and JavaScriptCore. On-device file paths become `app:///<bundle>`, so events carry no local paths and group across installs.
+  - An invalid `dsn` turns the SDK off with a warning instead of throwing.
+- **Example**: `examples/react-native-expo`, an Expo app that runs each capture path from a button, a deep link (`xrayradar-example://action/<id>`) or, on iOS, a launch argument.
+- **@xrayradar/core**: `DeviceContext`, `OsContext`, `RuntimeContext` and `AppContext` types; `Scope` keeps these contexts.
+
+### Fixed
+
+- **@xrayradar/core**: creating an event no longer crashes where `crypto` is undefined (Hermes, older runtimes); `event_id` falls back to a random UUID v4.
+- **@xrayradar/core**: the SDK version sent with events was still `0.1.0`. It now matches the package version, and `scripts/sync-version.mjs` keeps it in step.
+
+### Development
+
+- Dev dependencies updated: Vitest 5.1, ESLint 10.16, typescript-eslint 8.74, `@types/node` 26. TypeScript stays on 6.0 (typescript-eslint does not support TypeScript 7 yet).
+- Examples updated: Next.js 16.5, React 19.3, Vite 8.
+- CI uses Node 26 (`.nvmrc`). Packages still support Node 20+.
+- `npm audit` is clean: `cross-spawn` and `minimatch` patched.
+
 ## [0.2.1] - 2026-11-14
 
 No API or runtime changes. Packages still support Node 20+.
