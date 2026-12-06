@@ -10,7 +10,7 @@ export default [
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: {
-      globals: { console: "readonly", process: "readonly" },
+      globals: { console: "readonly", process: "readonly", fetch: "readonly" },
     },
   },
   {

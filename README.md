@@ -227,7 +227,7 @@ Runnable examples (Node CLI, Vite + React, Next.js, React Native with Expo) are 
 
 For security practices, audit, and reporting vulnerabilities: see [SECURITY.md](SECURITY.md).
 
-Contributing (build, test, versioning, releases): see [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributing (build, test, versioning, releases): see [CONTRIBUTING.md](CONTRIBUTING.md). Publishing to npm: see [PUBLISHING.md](PUBLISHING.md).
 
 ---
 

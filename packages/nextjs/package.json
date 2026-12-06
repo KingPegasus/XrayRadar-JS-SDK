@@ -1,6 +1,6 @@
 {
   "name": "@xrayradar/nextjs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "XrayRadar SDK for Next.js - server + client setup",
   "keywords": [
     "xrayradar",
@@ -52,7 +52,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/KingPegasus/XrayRadar-JS-SDK.git"
+    "url": "git+https://github.com/KingPegasus/XrayRadar-JS-SDK.git"
   },
   "homepage": "https://rhymesolutions.com/work/xrayradar",
   "bugs": {

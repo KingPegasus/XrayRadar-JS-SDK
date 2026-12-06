@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-07
+
+No API or runtime changes.
+
+### Changed
+
+- **Package metadata:** `repository.url` uses the `git+https://` form npm expects, so publishing no longer prints "auto-corrected some errors in your package.json".
+
+### Development
+
+- **Publishing:** new [PUBLISHING.md](PUBLISHING.md) with the release steps, how to add a new package, and how to recover from a failed publish. `CONTRIBUTING.md` points to it, and now lists `@xrayradar/react-native` and Node 26.
+- **Publish workflow:** publishes with npm Trusted Publishing only (no `NPM_TOKEN`). The new `scripts/publish.mjs` skips versions already on npm, so a partly failed release can be re-run; keeps going if one package fails; and stops if the release tag does not match `package.json`. The workflow also runs the tests first, and a manual run can be a dry run.
+
 ## [1.0.0] - 2026-12-07
 
 ### Added

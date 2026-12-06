@@ -1,17 +1,25 @@
-# Publish to npm on release.
-# First publish: add NPM_TOKEN secret (Automation token from npmjs.com), then create a Release.
-# After packages exist: add Trusted Publisher on each package's npm page (Settings → Trusted Publisher:
-#   GitHub org/user, repo, workflow filename: publish.yml). Then you can remove NPM_TOKEN.
-# Trigger: GitHub Release published or workflow_dispatch.
+# Publishes the packages to npm when a GitHub Release is published. See PUBLISHING.md.
+#
+# Authenticates with npm Trusted Publishing (OIDC): no token. Each package must have a
+# Trusted Publisher on npmjs.com (repo KingPegasus/XrayRadar-JS-SDK, workflow publish.yml,
+# "Allow npm publish" ticked). A brand-new package cannot have one until its first version
+# exists, so publish that version by hand first (PUBLISHING.md, "Adding a new package").
+#
+# Versions already on npm are skipped, so after a partial failure, fix the cause and re-run.
 name: Publish
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: show what would be published, publish nothing"
+        type: boolean
+        default: true
 
 permissions:
-  id-token: write   # For Trusted Publishing (OIDC) once configured on npm
+  id-token: write   # npm Trusted Publishing (OIDC) and provenance
   contents: read
 
 jobs:
@@ -32,7 +40,8 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Test
+        run: npm test
+
       - name: Publish
-        run: npm publish --workspaces --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/publish.mjs ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
