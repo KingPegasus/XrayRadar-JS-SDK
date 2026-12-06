@@ -42,6 +42,42 @@ export interface RequestContext {
   env?: Record<string, string>;
 }
 
+/**
+ * Device / OS / runtime / app details, as sent by the mobile SDKs (Android, React Native).
+ * The dashboard reads `device.model`, `device.screen_width/height`, `os.name/version` and `runtime.name/version`.
+ */
+export interface DeviceContext {
+  name?: string;
+  model?: string;
+  manufacturer?: string;
+  brand?: string;
+  family?: string;
+  screen_width?: number;
+  screen_height?: number;
+  screen_density?: number;
+  [key: string]: unknown;
+}
+
+export interface OsContext {
+  name?: string;
+  version?: string;
+  [key: string]: unknown;
+}
+
+export interface RuntimeContext {
+  name?: string;
+  version?: string;
+  [key: string]: unknown;
+}
+
+export interface AppContext {
+  name?: string;
+  version?: string;
+  build?: string;
+  bundle_id?: string;
+  [key: string]: unknown;
+}
+
 export interface EventContexts {
   user?: UserContext | null;
   request?: RequestContext | null;
@@ -50,6 +86,10 @@ export interface EventContexts {
   server_name?: string;
   release?: string;
   environment?: string;
+  device?: DeviceContext;
+  os?: OsContext;
+  runtime?: RuntimeContext;
+  app?: AppContext;
 }
 
 export interface StackFrame {
