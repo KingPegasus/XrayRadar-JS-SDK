@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
@@ -53,6 +53,63 @@ function HomeScreen({ navigation }: NativeStackScreenProps<Routes, "Home">) {
   const [status, setStatus] = useState("Ready");
   const [crash, setCrash] = useState(false);
 
+  // One entry per capture path. Buttons run them, and so do deep links
+  // (xrayradar-example://action/<id>), so tests can drive the app from adb or simctl.
+  const actions: Record<string, { label: string; run: () => void }> = {
+    "capture-exception": {
+      label: "Capture handled exception",
+      run: () => {
+        try {
+          JSON.parse("{not json");
+        } catch (e) {
+          const id = captureException(e as Error, { context: { tags: { source: "button" } } });
+          setStatus(`Captured exception ${id}`);
+        }
+      },
+    },
+    "capture-message": {
+      label: "Capture message",
+      run: () => setStatus(`Captured message ${captureMessage("Hello from React Native", { level: "info" })}`),
+    },
+    breadcrumb: {
+      label: "Add breadcrumb + failing fetch",
+      run: () => {
+        addBreadcrumb("Pressed the fetch button", { category: "ui", type: "ui" });
+        fetch("https://httpbin.org/status/503?secret=1")
+          .then((r) => setStatus(`Fetch returned ${r.status}`))
+          .catch((e) => setStatus(`Fetch failed: ${String(e)}`));
+      },
+    },
+    "unhandled-rejection": {
+      label: "Unhandled promise rejection",
+      run: () => {
+        void Promise.reject(new Error("Unhandled rejection from button"));
+        setStatus("Rejected a promise without a catch");
+      },
+    },
+    "render-crash": { label: "Crash a render (ErrorBoundary)", run: () => setCrash(true) },
+    throw: {
+      label: "Throw uncaught error (fatal in release)",
+      run: () => {
+        throw new Error("Uncaught error from button handler");
+      },
+    },
+    flush: { label: "Retry queued events", run: () => void flush().then(() => setStatus("Flushed queue")) },
+    details: { label: "Open Details screen", run: () => navigation.navigate("Details") },
+  };
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+
+  useEffect(() => {
+    const handle = (url: string | null | undefined) => {
+      const id = url?.match(/action\/([\w-]+)/)?.[1];
+      if (id) actionsRef.current[id]?.run();
+    };
+    void Linking.getInitialURL().then(handle);
+    const sub = Linking.addEventListener("url", ({ url }) => handle(url));
+    return () => sub.remove();
+  }, []);
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>XrayRadar React Native example</Text>
@@ -60,51 +117,9 @@ function HomeScreen({ navigation }: NativeStackScreenProps<Routes, "Home">) {
         {status}
       </Text>
 
-      <Button
-        testID="capture-exception"
-        label="Capture handled exception"
-        onPress={() => {
-          try {
-            JSON.parse("{not json");
-          } catch (e) {
-            const id = captureException(e as Error, { context: { tags: { source: "button" } } });
-            setStatus(`Captured exception ${id}`);
-          }
-        }}
-      />
-      <Button
-        testID="capture-message"
-        label="Capture message"
-        onPress={() => setStatus(`Captured message ${captureMessage("Hello from React Native", { level: "info" })}`)}
-      />
-      <Button
-        testID="breadcrumb"
-        label="Add breadcrumb + failing fetch"
-        onPress={() => {
-          addBreadcrumb("Pressed the fetch button", { category: "ui", type: "ui" });
-          fetch("https://httpbin.org/status/503?secret=1")
-            .then((r) => setStatus(`Fetch returned ${r.status}`))
-            .catch((e) => setStatus(`Fetch failed: ${String(e)}`));
-        }}
-      />
-      <Button
-        testID="unhandled-rejection"
-        label="Unhandled promise rejection"
-        onPress={() => {
-          void Promise.reject(new Error("Unhandled rejection from button"));
-          setStatus("Rejected a promise without a catch");
-        }}
-      />
-      <Button testID="render-crash" label="Crash a render (ErrorBoundary)" onPress={() => setCrash(true)} />
-      <Button
-        testID="throw"
-        label="Throw uncaught error (fatal in release)"
-        onPress={() => {
-          throw new Error("Uncaught error from button handler");
-        }}
-      />
-      <Button testID="flush" label="Retry queued events" onPress={() => void flush().then(() => setStatus("Flushed queue"))} />
-      <Button testID="details" label="Open Details screen" onPress={() => navigation.navigate("Details")} />
+      {Object.entries(actions).map(([id, a]) => (
+        <Button key={id} testID={id} label={a.label} onPress={a.run} />
+      ))}
 
       {crash ? (
         <ErrorBoundary
