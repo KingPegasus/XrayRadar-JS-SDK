@@ -1,11 +1,11 @@
 {
   "name": "xrayradar-js",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "private": true,
-  "description": "XrayRadar JavaScript/TypeScript SDK monorepo (Node, Browser, React, Next.js)",
+  "description": "XrayRadar JavaScript/TypeScript SDK monorepo (Node, Browser, React, Next.js, React Native)",
   "scripts": {
     "version": "node scripts/sync-version.mjs",
-    "build": "npm run build -w @xrayradar/core && npm run build -w @xrayradar/node && npm run build -w @xrayradar/browser && npm run build -w @xrayradar/react && npm run build -w @xrayradar/nextjs",
+    "build": "npm run build -w @xrayradar/core && npm run build -w @xrayradar/node && npm run build -w @xrayradar/browser && npm run build -w @xrayradar/react && npm run build -w @xrayradar/nextjs && npm run build -w @xrayradar/react-native",
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "lint": "eslint .",
@@ -14,12 +14,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.1.0",
-    "eslint": "^10.14.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.2",
-    "vitest": "^5.1.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20"
@@ -44,7 +44,7 @@
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     }
   }
 }

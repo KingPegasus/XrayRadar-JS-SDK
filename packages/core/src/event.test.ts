@@ -81,3 +81,19 @@ describe("shouldSample", () => {
     expect(hits).toBeLessThan(80);
   });
 });
+
+describe("generateEventId", () => {
+  it("returns a UUID v4, with or without crypto.randomUUID", async () => {
+    const { generateEventId, eventFromMessage } = await import("./event.js");
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    expect(generateEventId()).toMatch(uuid);
+    const desc = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+    Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true, writable: true });
+    try {
+      expect(generateEventId()).toMatch(uuid);
+      expect(eventFromMessage("no crypto", "info").event_id).toMatch(uuid);
+    } finally {
+      if (desc) Object.defineProperty(globalThis, "crypto", desc);
+    }
+  });
+});

@@ -100,5 +100,9 @@ export class Scope {
     if (overrides.server_name !== undefined) this._context.server_name = overrides.server_name;
     if (overrides.release !== undefined) this._context.release = overrides.release;
     if (overrides.environment !== undefined) this._context.environment = overrides.environment;
+    if (overrides.device) this._context.device = { ...this._context.device, ...overrides.device };
+    if (overrides.os) this._context.os = { ...this._context.os, ...overrides.os };
+    if (overrides.runtime) this._context.runtime = { ...this._context.runtime, ...overrides.runtime };
+    if (overrides.app) this._context.app = { ...this._context.app, ...overrides.app };
   }
 }

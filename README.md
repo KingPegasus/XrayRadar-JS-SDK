@@ -3,7 +3,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/KingPegasus/XrayRadar-JS-SDK/ci.yml?label=CI&style=flat-square)](https://github.com/KingPegasus/XrayRadar-JS-SDK/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen?style=flat-square)
 
-JavaScript/TypeScript SDK for [XrayRadar](https://github.com/xrayradar/xrayradar-server) error tracking. Supports Node.js, browser, React, Next.js, and Remix.
+JavaScript/TypeScript SDK for [XrayRadar](https://github.com/xrayradar/xrayradar-server) error tracking. Supports Node.js, browser, React, Next.js, Remix, and React Native (including Expo).
 
 ## Packages
 
@@ -14,6 +14,7 @@ JavaScript/TypeScript SDK for [XrayRadar](https://github.com/xrayradar/xrayradar
 | [@xrayradar/browser](packages/browser) | Browser SDK – same API, fetch transport, window.onerror / unhandledrejection |
 | [@xrayradar/react](packages/react) | React – ErrorBoundary, XrayRadarProvider, useXrayRadar, re-exports from browser |
 | [@xrayradar/nextjs](packages/nextjs) | Next.js – config helper, instrumentation, server + client setup |
+| [@xrayradar/react-native](packages/react-native) | React Native / Expo – global error handler, promise rejections, offline queue, device context, ErrorBoundary, navigation breadcrumbs |
 
 ## Install
 
@@ -32,6 +33,9 @@ npm install @xrayradar/nextjs
 
 # Remix (use node + react; see Quick start > Remix)
 npm install @xrayradar/node @xrayradar/react
+
+# React Native / Expo
+npm install @xrayradar/react-native
 ```
 
 ## Quick start
@@ -57,6 +61,21 @@ init({ dsn: "https://xrayradar.com/your_project_id", authToken: "your-token" });
   <App />
 </ErrorBoundary>
 ```
+
+**React Native / Expo:**
+
+```tsx
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { init, ErrorBoundary } from "@xrayradar/react-native";
+
+init({ dsn: "https://xrayradar.com/your_project_id", authToken: "your-token", storage: AsyncStorage });
+
+<ErrorBoundary>
+  <App />
+</ErrorBoundary>
+```
+
+Uncaught JS errors, unhandled promise rejections (Hermes) and render errors are reported with device and OS details; unsent events are retried later. See [packages/react-native](packages/react-native) for screen tracking and options.
 
 Events are sent to `POST /api/{project_id}/store/` with header `X-Xrayradar-Token`. See the [server API](https://github.com/xrayradar/xrayradar-server) and [Python SDK](https://github.com/xrayradar/xrayradar) for the same contract.
 
@@ -179,7 +198,7 @@ Set `XRAYRADAR_DSN` and `XRAYRADAR_AUTH_TOKEN` in your environment; use a public
 
 ## Requirements
 
-Node 20+ for the Node/Next.js packages; modern browsers (ES2020) for the browser/React packages. React 17+ and Next.js 13+ where applicable.
+Node 20+ for the Node/Next.js packages; modern browsers (ES2020) for the browser/React packages. React 17+ and Next.js 13+ where applicable. React Native 0.72+ with React 18+ for the React Native package.
 
 ## Test coverage
 
@@ -195,6 +214,7 @@ To run coverage for a single package:
 npm run test:coverage -w @xrayradar/core
 npm run test:coverage -w @xrayradar/node
 npm run test:coverage -w @xrayradar/browser
+npm run test:coverage -w @xrayradar/react-native
 ```
 
 Vitest prints a coverage summary (lines, branches, functions) in the terminal. For an HTML report, open `packages/<package-name>/coverage/index.html` in a browser after running coverage for that package.
@@ -203,7 +223,7 @@ For more on testing and coverage, see [TESTING.md](TESTING.md).
 
 ## Examples
 
-Runable examples (Node CLI, Vite + React, Next.js) are in [examples/](examples/). Build the repo once (`npm run build`), then see [examples/README.md](examples/README.md) for how to run each.
+Runnable examples (Node CLI, Vite + React, Next.js, React Native with Expo) are in [examples/](examples/). Build the repo once (`npm run build`), then see [examples/README.md](examples/README.md) for how to run each.
 
 For security practices, audit, and reporting vulnerabilities: see [SECURITY.md](SECURITY.md).
 

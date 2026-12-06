@@ -1,6 +1,6 @@
 {
   "name": "@xrayradar/core",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "XrayRadar SDK core - types, scope, breadcrumbs, transport interface",
   "keywords": [
     "xrayradar",
@@ -37,7 +37,7 @@
   "devDependencies": {
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 {
   "name": "@xrayradar/nextjs",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "XrayRadar SDK for Next.js - server + client setup",
   "keywords": [
     "xrayradar",
@@ -45,7 +45,7 @@
   "devDependencies": {
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "next": ">=13.0.0"

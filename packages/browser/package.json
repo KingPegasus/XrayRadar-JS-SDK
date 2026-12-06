@@ -1,6 +1,6 @@
 {
   "name": "@xrayradar/browser",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "XrayRadar SDK for browser",
   "keywords": [
     "xrayradar",
@@ -42,7 +42,7 @@
     "happy-dom": "^21.0.4",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",

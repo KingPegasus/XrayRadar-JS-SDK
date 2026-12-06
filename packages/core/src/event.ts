@@ -11,6 +11,20 @@ import type { Scope } from "./scope.js";
 
 const LEVELS: Level[] = ["fatal", "error", "warning", "info", "debug"];
 
+/**
+ * Random UUID v4 for `event_id`. Uses `crypto.randomUUID` when the runtime has it.
+ * `crypto` is read from globalThis because a bare `crypto` reference throws a
+ * ReferenceError where it is not defined (React Native / Hermes, older browsers).
+ */
+export function generateEventId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
 function parseStack(err: Error): StackFrame[] {
   const stack = err.stack;
   if (!stack) return [];
@@ -84,7 +98,7 @@ export function eventFromException(
   const breadcrumbs: BreadcrumbData[] = scope?.getBreadcrumbs() ?? [];
 
   const payload: EventPayload = {
-    event_id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    event_id: generateEventId(),
     timestamp: new Date().toISOString(),
     level,
     message: message ?? `${error.name}: ${error.message}`,
@@ -112,7 +126,7 @@ export function eventFromMessage(
   const breadcrumbs: BreadcrumbData[] = scope?.getBreadcrumbs() ?? [];
 
   return {
-    event_id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    event_id: generateEventId(),
     timestamp: new Date().toISOString(),
     level,
     message,

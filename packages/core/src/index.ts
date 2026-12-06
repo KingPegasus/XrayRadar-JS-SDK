@@ -5,5 +5,6 @@ export {
   eventFromMessage,
   normalizeLevel,
   shouldSample,
+  generateEventId,
 } from "./event.js";
 export { getSdkInfo, SDK_NAME, SDK_VERSION } from "./sdk.js";
