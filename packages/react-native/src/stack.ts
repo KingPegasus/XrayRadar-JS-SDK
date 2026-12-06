@@ -12,20 +12,27 @@ import type { StackFrame } from "@xrayradar/core";
  */
 export function parseReactNativeStack(stack: string | undefined): StackFrame[] {
   if (!stack) return [];
+  const lines = stack.split("\n");
+  // Hermes/V8 stacks start with the "Name: message" line(s). Once any line is an "at" frame,
+  // read only "at" lines, so a message containing "@host:123" never becomes a frame.
+  const v8 = lines.some((l) => V8_LINE.test(l));
   const frames: StackFrame[] = [];
-  for (const raw of stack.split("\n")) {
-    const frame = parseLine(raw);
+  for (const raw of lines) {
+    const frame = parseLine(raw, v8);
     if (frame) frames.push(frame);
   }
   return frames.reverse();
 }
 
+const V8_LINE = /^\s*at /;
 const V8_WITH_FN = /^\s*at (.*?) \((.*)\)\s*$/;
 const V8_NO_FN = /^\s*at (.+)$/;
-const JSC = /^\s*(.*?)@(.*)$/;
+// JavaScriptCore: "fn@location". Function names have no spaces, except JSC's own
+// "global code", "eval code" and "module code".
+const JSC = /^\s*([^\s@]*|(?:global|eval|module) code)@(.*)$/;
 const LOCATION = /^(.*?):(\d+)(?::(\d+))?$/;
 
-function parseLine(line: string): StackFrame | null {
+function parseLine(line: string, v8: boolean): StackFrame | null {
   let fn: string | undefined;
   let location: string | undefined;
 
@@ -35,7 +42,7 @@ function parseLine(line: string): StackFrame | null {
     location = m[2];
   } else if ((m = line.match(V8_NO_FN))) {
     location = m[1];
-  } else if ((m = line.match(JSC))) {
+  } else if (!v8 && (m = line.match(JSC))) {
     fn = m[1];
     location = m[2];
   } else {

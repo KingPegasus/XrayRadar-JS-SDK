@@ -60,6 +60,17 @@ describe("parseReactNativeStack", () => {
     expect(frame?.in_app).toBe(false);
   });
 
+  it("never reads a Hermes message line as a frame", () => {
+    const frames = parseReactNativeStack("Error: failed to reach user@api.example.com:443\n    at load (address at index.android.bundle:1:99)");
+    expect(frames).toHaveLength(1);
+    expect(frames[0]?.function).toBe("load");
+  });
+
+  it("reads JavaScriptCore global code frames", () => {
+    const frames = parseReactNativeStack("global code@/var/app/main.jsbundle:3:4");
+    expect(frames[0]).toMatchObject({ function: "global code", lineno: 3, abs_path: "app:///main.jsbundle" });
+  });
+
   it("returns [] for empty input and skips unparseable lines", () => {
     expect(parseReactNativeStack(undefined)).toEqual([]);
     expect(parseReactNativeStack("just text\nmore@text")).toEqual([]);

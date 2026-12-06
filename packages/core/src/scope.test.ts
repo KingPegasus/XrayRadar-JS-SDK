@@ -2,6 +2,17 @@ import { describe, it, expect } from "vitest";
 import { Scope } from "./scope.js";
 
 describe("Scope", () => {
+  it("keeps device, os, runtime and app context through applyToContext and clone", () => {
+    const scope = new Scope();
+    scope.applyToContext({ device: { model: "Pixel 9" }, os: { name: "Android" }, runtime: { name: "Hermes" }, app: { version: "1.0" } });
+    scope.applyToContext({ device: { family: "Android" } });
+    const ctx = scope.clone().getContext();
+    expect(ctx.device).toEqual({ model: "Pixel 9", family: "Android" });
+    expect(ctx.os).toEqual({ name: "Android" });
+    expect(ctx.runtime).toEqual({ name: "Hermes" });
+    expect(ctx.app).toEqual({ version: "1.0" });
+  });
+
   it("adds and returns breadcrumbs", () => {
     const scope = new Scope();
     scope.maxBreadcrumbs = 5;

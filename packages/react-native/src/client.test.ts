@@ -202,7 +202,7 @@ describe("ReactNativeClient", () => {
     // The send failed (500), so the crash stays in storage for the next launch.
     const saved = JSON.parse(storage.data[QUEUE_STORAGE_KEY] ?? "[]");
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ level: "fatal", contexts: { tags: { mechanism: "onerror", handled: "no" } } });
+    expect(saved[0].event).toMatchObject({ level: "fatal", contexts: { tags: { mechanism: "onerror", handled: "no" } } });
 
     // Next launch: the queued crash is sent and removed.
     resetGlobal();
@@ -222,6 +222,47 @@ describe("ReactNativeClient", () => {
     onUnhandled?.(2, "after close");
     await tick();
     expect(transport.sent).toHaveLength(1);
+  });
+
+  it("captures any thrown value without throwing", async () => {
+    const transport = memoryTransport();
+    const client = new ReactNativeClient({ transport, integrations: false });
+    expect(() => client.captureException(undefined)).not.toThrow();
+    expect(() => captureException(null)).not.toThrow();
+    client.captureException("plain string");
+    await tick();
+    expect(transport.sent.map((e) => e.message)).toEqual(["Error: Non-Error value captured: undefined", "Error: plain string"]);
+  });
+
+  it("disables itself instead of throwing on an invalid DSN", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let client: ReactNativeClient | undefined;
+    expect(() => (client = new ReactNativeClient({ dsn: "not a dsn", integrations: false }))).not.toThrow();
+    expect(client?.enabled).toBe(false);
+    expect(warn).toHaveBeenCalledWith("[XrayRadar] Disabled:", expect.stringContaining("Invalid DSN"));
+    expect(client?.captureException(new Error("x"))).toBeNull();
+    warn.mockRestore();
+  });
+
+  it("uses window error events on React Native Web", async () => {
+    Platform.OS = "web";
+    const listeners: Record<string, (e: unknown) => void> = {};
+    const w = globalThis as { addEventListener?: unknown; removeEventListener?: unknown };
+    const saved = [w.addEventListener, w.removeEventListener];
+    w.addEventListener = (type: string, l: (e: unknown) => void) => (listeners[type] = l);
+    w.removeEventListener = (type: string) => delete listeners[type];
+    try {
+      const transport = memoryTransport();
+      const client = new ReactNativeClient({ transport, integrations: false });
+      listeners["error"]?.({ error: new Error("web boom") });
+      listeners["unhandledrejection"]?.({ reason: new Error("web rejected") });
+      await tick();
+      expect(transport.sent.map((e) => e.contexts?.tags?.["mechanism"])).toEqual(["onerror", "unhandledrejection"]);
+      client.close();
+      expect(Object.keys(listeners)).toEqual([]);
+    } finally {
+      [w.addEventListener, w.removeEventListener] = saved;
+    }
   });
 
   it("can turn off global handlers", () => {
@@ -303,14 +344,15 @@ describe("global API", () => {
   });
 
   it("re-sends events queued by an earlier session when the app returns to the foreground", async () => {
-    const storage = memoryStorage({ [QUEUE_STORAGE_KEY]: JSON.stringify([makeEvent("old")]) });
+    const storage = memoryStorage({ [QUEUE_STORAGE_KEY]: JSON.stringify([{ event: makeEvent("old"), attempts: 0, queuedAt: Date.now() }]) });
     let online = false;
     g.fetch = vi.fn(async () => {
       if (!online) throw new TypeError("Network request failed");
       return { ok: true, status: 200 } as Response;
     });
     const { __emitAppState } = await import("react-native");
-    init({ dsn: "https://xrayradar.com/1", storage, integrations: { appState: true } });
+    // Retrying on foreground does not depend on the appState breadcrumb integration.
+    init({ dsn: "https://xrayradar.com/1", storage, integrations: false });
     await tick();
     expect(storage.data[QUEUE_STORAGE_KEY]).toContain("old");
     online = true;

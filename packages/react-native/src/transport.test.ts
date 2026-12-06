@@ -35,7 +35,7 @@ describe("ReactNativeTransport", () => {
     expect((await queue.peekAll()).map((e) => e.event_id)).toEqual(["5xx", "429", "offline"]);
   });
 
-  it("flush sends queued events in order and stops at the first failure", async () => {
+  it("flush sends queued events in order and moves past a server error", async () => {
     const queue = new OfflineQueue(undefined);
     await queue.add(makeEvent("1"));
     await queue.add(makeEvent("2"));
@@ -44,8 +44,77 @@ describe("ReactNativeTransport", () => {
     const fetchImpl = vi.fn(async () => res(results.shift() ?? 200));
     const t = new ReactNativeTransport("https://h/1", { queue, fetchImpl });
     await t.flush();
-    expect((await queue.peekAll()).map((e) => e.event_id)).toEqual(["2", "3"]);
+    const left = await queue.entries();
+    expect(left.map((e) => e.event.event_id)).toEqual(["2"]);
+    expect(left[0]?.attempts).toBe(1);
     await t.flush();
+    expect(queue.size).toBe(0);
+  });
+
+  it("flush stops when offline or rate-limited", async () => {
+    const queue = new OfflineQueue(undefined);
+    await queue.add(makeEvent("1"));
+    await queue.add(makeEvent("2"));
+    let mode: "offline" | "429" = "offline";
+    const fetchImpl = vi.fn(async () => {
+      if (mode === "offline") throw new TypeError("Network request failed");
+      return res(429);
+    });
+    const t = new ReactNativeTransport("https://h/1", { queue, fetchImpl });
+    await t.flush();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect((await queue.entries()).map((e) => e.attempts)).toEqual([0, 0]);
+    mode = "429";
+    await t.flush();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect((await queue.entries()).map((e) => e.attempts)).toEqual([1, 0]);
+  });
+
+  it("gives up events after maxAttempts server failures or past maxAgeMs", async () => {
+    const queue = new OfflineQueue(undefined);
+    const fetchImpl = vi.fn(async () => res(500));
+    const t = new ReactNativeTransport("https://h/1", { queue, fetchImpl, maxAttempts: 2, maxAgeMs: 1000 });
+    await t.sendEvent(makeEvent("bad"));
+    expect((await queue.entries())[0]?.attempts).toBe(1);
+    await t.flush();
+    expect((await queue.entries())[0]?.attempts).toBe(2);
+    await t.flush();
+    expect(queue.size).toBe(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+      const offline = vi.fn(async () => {
+        throw new TypeError("Network request failed");
+      });
+      const t2 = new ReactNativeTransport("https://h/1", { queue, fetchImpl: offline, maxAgeMs: 1000 });
+      await t2.sendEvent(makeEvent("old"));
+      vi.setSystemTime(new Date("2026-01-01T00:00:05Z"));
+      await t2.flush();
+      expect(queue.size).toBe(0);
+      expect(offline).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("flush never re-sends an event that is still being sent", async () => {
+    const queue = new OfflineQueue(undefined);
+    let release: (r: Response) => void = () => {};
+    const fetchImpl = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        })
+    );
+    const t = new ReactNativeTransport("https://h/1", { queue, fetchImpl });
+    const p = t.persistAndSend(makeEvent("fatal"));
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    await t.flush();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    release(res(200));
+    await p;
     expect(queue.size).toBe(0);
   });
 
@@ -67,7 +136,7 @@ describe("ReactNativeTransport", () => {
     g.fetch = undefined;
     try {
       const t = new ReactNativeTransport("https://h/1");
-      expect(await t.send(makeEvent("a"))).toBe("retry");
+      expect(await t.send(makeEvent("a"))).toBe("offline");
     } finally {
       g.fetch = saved;
     }
@@ -86,7 +155,7 @@ describe("ReactNativeTransport", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const p = t.send(makeEvent("slow"));
       await vi.advanceTimersByTimeAsync(60);
-      expect(await p).toBe("retry");
+      expect(await p).toBe("offline");
       expect(warn).toHaveBeenCalled();
       warn.mockRestore();
     } finally {

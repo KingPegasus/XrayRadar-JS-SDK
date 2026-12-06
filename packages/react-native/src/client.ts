@@ -13,8 +13,15 @@ import {
   type Transport,
   type UserContext,
 } from "@xrayradar/core";
+import { Platform } from "react-native";
 import { collectContexts, screenContext, type MobileContexts } from "./device.js";
-import { installGlobalErrorHandler, installRejectionTracker, toError, type Uninstall } from "./handlers.js";
+import {
+  installGlobalErrorHandler,
+  installRejectionTracker,
+  installWebHandlers,
+  toError,
+  type Uninstall,
+} from "./handlers.js";
 import {
   instrumentAppState,
   instrumentConsole,
@@ -87,17 +94,10 @@ export class ReactNativeClient {
     this.scope = new Scope();
     this.scope.maxBreadcrumbs = options.maxBreadcrumbs ?? 100;
     this._enabled = Boolean(options.dsn || options.transport || options.debug);
-    this._queue = new OfflineQueue(options.storage, options.maxQueueSize ?? 30);
-    this._transport =
-      options.transport ??
-      (options.dsn
-        ? new ReactNativeTransport(options.dsn, {
-            authToken: options.authToken,
-            timeout: options.timeout,
-            queue: this._queue,
-            debug: options.debug,
-          })
-        : { sendEvent: () => {} });
+    this._queue = new OfflineQueue(this._enabled && !options.transport ? options.storage : undefined, {
+      maxSize: options.maxQueueSize ?? 30,
+    });
+    this._transport = options.transport ?? this._createTransport(options);
 
     this.options = {
       dsn: options.dsn ?? "",
@@ -117,22 +117,32 @@ export class ReactNativeClient {
 
     if (!this._enabled) return;
 
-    if (options.captureGlobalErrors !== false) {
+    const onRejection = (reason: unknown) => {
+      if (!this._enabled) return;
+      this.captureException(reason, { level: "error", context: { tags: { mechanism: "unhandledrejection" } } });
+    };
+    if (Platform.OS === "web") {
+      // React Native Web: no ErrorUtils / Hermes, so use the window's error events.
       this._uninstall.push(
-        installGlobalErrorHandler((error, isFatal) => this._captureUncaught(error, isFatal), {
-          fatalTimeoutMs: options.fatalTimeoutMs,
-          isDev,
-        })
+        installWebHandlers(
+          (error) => {
+            if (options.captureGlobalErrors !== false) void this._captureUncaught(error, false);
+          },
+          (reason) => {
+            if (options.captureUnhandledRejections !== false) onRejection(reason);
+          }
+        )
       );
-    }
-    if (options.captureUnhandledRejections !== false) {
-      installRejectionTracker(
-        (reason) => {
-          if (!this._enabled) return;
-          this.captureException(toError(reason), { level: "error", context: { tags: { mechanism: "unhandledrejection" } } });
-        },
-        { isDev }
-      );
+    } else {
+      if (options.captureGlobalErrors !== false) {
+        this._uninstall.push(
+          installGlobalErrorHandler((error, isFatal) => this._captureUncaught(error, isFatal), {
+            fatalTimeoutMs: options.fatalTimeoutMs,
+            isDev,
+          })
+        );
+      }
+      if (options.captureUnhandledRejections !== false) installRejectionTracker(onRejection, { isDev });
     }
 
     const integrations: ReactNativeIntegrationsOptions =
@@ -146,7 +156,11 @@ export class ReactNativeClient {
       const ignore = this.options.dsn ? this.options.dsn.replace(/\/[^/]*$/, "") : undefined;
       this._uninstall.push(instrumentFetch(this, integrations.fetch, ignore));
     }
-    if (integrations.appState) this._uninstall.push(instrumentAppState(this, () => void this.flush()));
+    // Retry queued events whenever the app returns to the foreground, whether or not
+    // app-state breadcrumbs are on.
+    this._uninstall.push(
+      instrumentAppState(this, { breadcrumbs: Boolean(integrations.appState), onActive: () => void this.flush() })
+    );
 
     // Send whatever a previous session could not (e.g. the crash that ended it).
     void this.flush();
@@ -156,11 +170,12 @@ export class ReactNativeClient {
     return this._enabled;
   }
 
+  /** Report an error. Values that are not Errors (strings, undefined, plain objects) are wrapped in one. */
   captureException(
-    error: Error,
+    error: unknown,
     options?: { level?: Level; message?: string } & CaptureContextOptions
   ): string | null {
-    const payload = this._buildException(error, options);
+    const payload = this._buildException(toError(error), options);
     if (!payload) return null;
     return this._dispatch(payload, false);
   }
@@ -224,6 +239,7 @@ export class ReactNativeClient {
   /** Stop capturing and remove every handler and instrumentation this client installed. */
   close(): void {
     this._enabled = false;
+    this._queue.close();
     for (const u of this._uninstall.splice(0)) {
       try {
         u();
@@ -232,6 +248,23 @@ export class ReactNativeClient {
       }
     }
     void this._transport.close?.();
+  }
+
+  private _createTransport(options: ReactNativeOptions): Transport {
+    if (!options.dsn) return { sendEvent: () => {} };
+    try {
+      return new ReactNativeTransport(options.dsn, {
+        authToken: options.authToken,
+        timeout: options.timeout,
+        queue: this._queue,
+        debug: options.debug,
+      });
+    } catch (err) {
+      // A bad DSN must never crash the app: report nothing and say why.
+      console.warn("[XrayRadar] Disabled:", err instanceof Error ? err.message : String(err));
+      this._enabled = false;
+      return { sendEvent: () => {} };
+    }
   }
 
   private _captureUncaught(error: Error, isFatal: boolean): Promise<void> | void {
@@ -324,7 +357,7 @@ export function resetGlobal(): void {
 }
 
 export function captureException(
-  error: Error,
+  error: unknown,
   options?: { level?: Level; message?: string } & CaptureContextOptions
 ): string | null {
   return globalClient?.captureException(error, options) ?? null;

@@ -37,32 +37,42 @@ export function installGlobalErrorHandler(
   const previous = errorUtils.getGlobalHandler?.();
   const timeoutMs = options.fatalTimeoutMs ?? 2000;
   const isDev = options.isDev ?? false;
-  let handling = false;
+  // True only while onError runs synchronously: an error thrown from inside reporting.
+  let reporting = false;
+  // Set while a fatal error is being saved: later errors wait for it too, so React Native's
+  // handler (which crashes the app on a fatal error) never runs before that save settles.
+  let waiting: Promise<void> | null = null;
 
   const handler: GlobalHandler = (error, isFatal) => {
-    const fatal = Boolean(isFatal);
-    if (handling) {
-      // An error thrown while reporting: do not report it again.
+    if (reporting) {
       previous?.(error, isFatal);
       return;
     }
-    handling = true;
+    reporting = true;
     let pending: Promise<void> | void;
     try {
-      pending = onError(toError(error), fatal);
+      pending = onError(toError(error), Boolean(isFatal));
     } catch {
       pending = undefined;
+    } finally {
+      reporting = false;
     }
-    const done = () => {
-      handling = false;
-      previous?.(error, isFatal);
-    };
-    if (fatal && !isDev && pending instanceof Promise) {
-      void withTimeout(pending, timeoutMs).then(done, done);
+
+    if (!isDev && (isFatal || waiting)) {
+      const saves = Promise.all([waiting, pending]).then(
+        () => {},
+        () => {}
+      );
+      const wait = withTimeout(saves, timeoutMs);
+      waiting = wait;
+      void wait.then(() => {
+        if (waiting === wait) waiting = null;
+        previous?.(error, isFatal);
+      });
     } else {
       // Dev, or non-fatal: show the red box / log immediately; the send continues in the background.
       void Promise.resolve(pending).catch(() => {});
-      done();
+      previous?.(error, isFatal);
     }
   };
 
@@ -96,8 +106,37 @@ export function installRejectionTracker(
   return true;
 }
 
+interface WindowLike {
+  addEventListener(type: string, listener: (event: unknown) => void): void;
+  removeEventListener(type: string, listener: (event: unknown) => void): void;
+}
+
+/**
+ * React Native Web (Expo web) has no ErrorUtils or Hermes: listen to the window's
+ * `error` and `unhandledrejection` events instead.
+ */
+export function installWebHandlers(
+  onError: (error: Error) => void,
+  onRejection: (reason: unknown) => void
+): Uninstall {
+  const w = globalThis as unknown as Partial<WindowLike>;
+  if (typeof w.addEventListener !== "function" || typeof w.removeEventListener !== "function") return () => {};
+  const onWindowError = (event: unknown) => {
+    const e = event as { error?: unknown; message?: unknown };
+    onError(toError(e.error ?? e.message ?? "Unknown error"));
+  };
+  const onWindowRejection = (event: unknown) => onRejection((event as { reason?: unknown }).reason);
+  w.addEventListener("error", onWindowError);
+  w.addEventListener("unhandledrejection", onWindowRejection);
+  return () => {
+    w.removeEventListener?.("error", onWindowError);
+    w.removeEventListener?.("unhandledrejection", onWindowRejection);
+  };
+}
+
 export function toError(value: unknown): Error {
   if (value instanceof Error) return value;
+  if (value === undefined || value === null) return new Error(`Non-Error value captured: ${String(value)}`);
   if (typeof value === "object" && value !== null && "message" in value) {
     const v = value as { message?: unknown; name?: unknown; stack?: unknown };
     const e = new Error(String(v.message));

@@ -42,12 +42,11 @@ export function instrumentConsole(client: BreadcrumbSink): Uninstall {
     ["warn", "warning"],
     ["error", "error"],
   ];
-  const originals: Record<string, (...args: unknown[]) => void> = {};
+  const installed: Array<{ method: string; orig: (...args: unknown[]) => void; wrapper: (...args: unknown[]) => void }> = [];
   for (const [method, level] of methods) {
     const orig = c[method];
     if (typeof orig !== "function") continue;
-    originals[method] = orig;
-    c[method] = (...args: unknown[]) => {
+    const wrapper = (...args: unknown[]) => {
       try {
         const msg = args.map((a) => (typeof a === "string" ? a : safeStringify(a))).join(" ");
         if (!msg.startsWith(OWN_PREFIX)) {
@@ -58,9 +57,12 @@ export function instrumentConsole(client: BreadcrumbSink): Uninstall {
       }
       return orig.apply(console, args);
     };
+    c[method] = wrapper;
+    installed.push({ method, orig, wrapper });
   }
   return () => {
-    for (const [method, orig] of Object.entries(originals)) c[method] = orig;
+    // Only undo our own wrapper: a tool that wrapped console after us keeps its hook.
+    for (const { method, orig, wrapper } of installed) if (c[method] === wrapper) c[method] = orig;
   };
 }
 
@@ -70,11 +72,12 @@ export function instrumentFetch(
   ignoreUrlPrefix?: string
 ): Uninstall {
   if (!opt) return () => {};
+  const given = typeof opt === "object" ? opt : {};
+  // Merge field by field: an option passed as `undefined` keeps its default.
   const options: Required<FetchIntegrationOptions> = {
-    breadcrumbs: true,
-    captureErrors: false,
-    captureStatusCodes: [[500, 599]],
-    ...(typeof opt === "object" ? opt : {}),
+    breadcrumbs: given.breadcrumbs ?? true,
+    captureErrors: given.captureErrors ?? false,
+    captureStatusCodes: Array.isArray(given.captureStatusCodes) ? given.captureStatusCodes : [[500, 599]],
   };
   const g = globalThis as unknown as { fetch?: typeof fetch };
   const orig = g.fetch;
@@ -86,8 +89,32 @@ export function instrumentFetch(
     if (ignoreUrlPrefix && url.startsWith(ignoreUrlPrefix)) return orig(input, init);
     const clean = stripQuery(url);
     const started = Date.now();
+    let res: Response;
     try {
-      const res = await orig(input, init);
+      res = await orig(input, init);
+    } catch (err) {
+      // Record the failure, then hand the app the same error it would have had without us.
+      safely(() => {
+        const duration_ms = Date.now() - started;
+        if (options.breadcrumbs) {
+          client.addBreadcrumb(`${method} ${clean}`, {
+            type: "http",
+            category: "fetch",
+            level: "error",
+            data: { method, url: clean, error: String((err as { message?: unknown })?.message ?? err), duration_ms },
+          });
+        }
+        if (options.captureErrors) {
+          client.captureException(err instanceof Error ? err : new Error(String(err)), {
+            message: "Fetch request threw",
+            context: { extra: { url: clean, method, duration_ms } },
+          });
+        }
+      });
+      throw err;
+    }
+    // Breadcrumb and capture problems must never turn the app's successful request into an error.
+    safely(() => {
       const duration_ms = Date.now() - started;
       if (options.breadcrumbs) {
         client.addBreadcrumb(`${method} ${clean}`, {
@@ -103,25 +130,8 @@ export function instrumentFetch(
           context: { extra: { url: clean, method, http_status: res.status, duration_ms } },
         });
       }
-      return res;
-    } catch (err) {
-      const duration_ms = Date.now() - started;
-      if (options.breadcrumbs) {
-        client.addBreadcrumb(`${method} ${clean}`, {
-          type: "http",
-          category: "fetch",
-          level: "error",
-          data: { method, url: clean, error: String((err as { message?: unknown })?.message ?? err), duration_ms },
-        });
-      }
-      if (options.captureErrors) {
-        client.captureException(err instanceof Error ? err : new Error(String(err)), {
-          message: "Fetch request threw",
-          context: { extra: { url: clean, method, duration_ms } },
-        });
-      }
-      throw err;
-    }
+    });
+    return res;
   };
   g.fetch = wrapped as typeof fetch;
   return () => {
@@ -129,19 +139,28 @@ export function instrumentFetch(
   };
 }
 
-export function instrumentAppState(client: BreadcrumbSink, onActive?: () => void): Uninstall {
+/**
+ * Watch the app moving between foreground and background: optionally add breadcrumbs,
+ * and call `onActive` each time it returns to the foreground.
+ */
+export function instrumentAppState(
+  client: BreadcrumbSink,
+  options: { breadcrumbs?: boolean; onActive?: () => void } = {}
+): Uninstall {
   if (!AppState || typeof AppState.addEventListener !== "function") return () => {};
   let previous: string = AppState.currentState ?? "unknown";
   const sub = AppState.addEventListener("change", (next) => {
     if (next === previous) return;
-    client.addBreadcrumb(`App state: ${previous} → ${next}`, {
-      type: "navigation",
-      category: "app.lifecycle",
-      level: "info",
-      data: { from: previous, to: next },
-    });
+    if (options.breadcrumbs !== false) {
+      client.addBreadcrumb(`App state: ${previous} → ${next}`, {
+        type: "navigation",
+        category: "app.lifecycle",
+        level: "info",
+        data: { from: previous, to: next },
+      });
+    }
     previous = next;
-    if (next === "active") onActive?.();
+    if (next === "active") options.onActive?.();
   });
   return () => sub.remove();
 }
@@ -162,6 +181,14 @@ function stripQuery(url: string): string {
 
 function matchesStatus(status: number, ranges: Array<number | [number, number]>): boolean {
   return ranges.some((r) => (typeof r === "number" ? status === r : status >= r[0] && status <= r[1]));
+}
+
+function safely(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    // instrumentation must never affect the app
+  }
 }
 
 function safeStringify(v: unknown): string {

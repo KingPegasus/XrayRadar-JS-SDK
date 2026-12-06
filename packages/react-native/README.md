@@ -14,7 +14,8 @@ It is plain JavaScript with no native module, so it works in Expo managed apps, 
 - **Render errors**, with `ErrorBoundary`.
 - **Device context**: model (Android; on iOS only "iPhone"/"iPad" unless you pass `device`), manufacturer, OS and version, screen size, React Native version and JS engine. The XrayRadar dashboard shows these in the event's Device panel.
 - **Breadcrumbs**: console calls, `fetch` requests (query strings removed), the app moving between foreground and background, and screen changes when you connect React Navigation or expo-router.
-- **Offline queue**: events that cannot be sent (no network, server error) are retried when the app comes back to the foreground and on the next launch. To keep them across restarts, pass a storage such as AsyncStorage.
+- **Offline queue**: events that cannot be sent (no network, server error, rate limit) are retried when the app comes back to the foreground and on the next launch. To keep them across restarts, pass a storage such as AsyncStorage. An event is given up after 5 server errors or 7 days, and the saved queue stays under about 1 MB (Android's AsyncStorage cannot read back a value over about 2 MB).
+- **Expo web**: on React Native Web, uncaught errors and unhandled rejections come from the window's `error` and `unhandledrejection` events.
 
 ## Install
 
@@ -107,7 +108,7 @@ import { captureException, captureMessage, addBreadcrumb, setUser, setTag, setEx
 try {
   await checkout();
 } catch (e) {
-  captureException(e as Error, { context: { tags: { flow: "checkout" } } });
+  captureException(e, { context: { tags: { flow: "checkout" } } }); // any thrown value, not only Error
 }
 
 captureMessage("Payment sheet dismissed", { level: "info" });
@@ -147,7 +148,9 @@ await flush(); // retry queued events now
 
 - **Native crashes** (Java/Kotlin, Objective-C/Swift, NDK) are not captured. Only JavaScript errors are. Native crash capture is planned on top of the [Android SDK](https://github.com/KingPegasus/XrayRadar-Android-SDK) and a future iOS SDK.
 - **Release stack traces point into the JS bundle** (`index.android.bundle:1:345678`). XrayRadar does not apply source maps yet, so they show bundle line and column, not your source files. Debug builds show readable Metro paths.
-- **Unhandled promise rejections** are only reported on Hermes. On JavaScriptCore, catch them yourself or use `captureException`.
+- **Unhandled promise rejections** are only reported on Hermes (and on Expo web). On JavaScriptCore, catch them yourself or use `captureException`.
+- **Duplicates are possible after a fatal crash**: if the crash event reached the server but the app died before it could mark it sent, it is sent again on the next launch with the same `event_id`.
+- An invalid `dsn` does not throw: the SDK logs `[XrayRadar] Disabled: …` and captures nothing.
 
 Requires **React Native 0.72+** and **React 18+**. Full docs: [XrayRadar-JS-SDK](https://github.com/KingPegasus/XrayRadar-JS-SDK#readme).
 

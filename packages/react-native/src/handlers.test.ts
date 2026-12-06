@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installGlobalErrorHandler, installRejectionTracker, toError, type GlobalHandler } from "./handlers.js";
+import { installGlobalErrorHandler, installRejectionTracker, installWebHandlers, toError, type GlobalHandler } from "./handlers.js";
 
 type G = { ErrorUtils?: unknown; HermesInternal?: unknown };
 const g = globalThis as unknown as G;
@@ -84,6 +84,23 @@ describe("installGlobalErrorHandler", () => {
     expect(previous).toHaveBeenCalledTimes(2);
   });
 
+  it("holds a second error until the fatal save settles", async () => {
+    const previous = vi.fn();
+    const eu = fakeErrorUtils(previous);
+    let finish: () => void = () => {};
+    const save = new Promise<void>((resolve) => (finish = resolve));
+    const onError = vi.fn((_e: Error, fatal: boolean) => (fatal ? save : undefined));
+    installGlobalErrorHandler(onError, { fatalTimeoutMs: 10_000 });
+    eu.fire(new Error("fatal"), true);
+    eu.fire(new Error("follow-up"), false);
+    expect(onError).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    expect(previous).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(previous).toHaveBeenCalledTimes(2));
+    expect(previous.mock.calls[0]?.[0]).toMatchObject({ message: "fatal" });
+  });
+
   it("restores the previous handler on uninstall", () => {
     const previous = vi.fn();
     const eu = fakeErrorUtils(previous);
@@ -120,6 +137,41 @@ describe("installRejectionTracker", () => {
   });
 });
 
+describe("installWebHandlers", () => {
+  it("is a no-op without window events", () => {
+    const w = globalThis as { addEventListener?: unknown };
+    const saved = w.addEventListener;
+    w.addEventListener = undefined;
+    try {
+      expect(() => installWebHandlers(vi.fn(), vi.fn())()).not.toThrow();
+    } finally {
+      w.addEventListener = saved;
+    }
+  });
+
+  it("reports window errors and unhandled rejections", () => {
+    const listeners: Record<string, (e: unknown) => void> = {};
+    const w = globalThis as { addEventListener?: unknown; removeEventListener?: unknown };
+    const saved = [w.addEventListener, w.removeEventListener];
+    w.addEventListener = (type: string, l: (e: unknown) => void) => (listeners[type] = l);
+    w.removeEventListener = (type: string) => delete listeners[type];
+    try {
+      const onError = vi.fn();
+      const onRejection = vi.fn();
+      const off = installWebHandlers(onError, onRejection);
+      listeners["error"]?.({ error: new Error("boom") });
+      listeners["error"]?.({ message: "Script error." });
+      listeners["unhandledrejection"]?.({ reason: "nope" });
+      expect(onError.mock.calls.map((c) => (c[0] as Error).message)).toEqual(["boom", "Script error."]);
+      expect(onRejection).toHaveBeenCalledWith("nope");
+      off();
+      expect(Object.keys(listeners)).toEqual([]);
+    } finally {
+      [w.addEventListener, w.removeEventListener] = saved;
+    }
+  });
+});
+
 describe("toError", () => {
   it("keeps Errors and converts other values", () => {
     const e = new Error("a");
@@ -132,5 +184,7 @@ describe("toError", () => {
     const circular: Record<string, unknown> = {};
     circular["self"] = circular;
     expect(toError(circular).message).toBe("[object Object]");
+    expect(toError(undefined).message).toBe("Non-Error value captured: undefined");
+    expect(toError(null).message).toBe("Non-Error value captured: null");
   });
 });
