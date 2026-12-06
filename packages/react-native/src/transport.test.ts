@@ -106,7 +106,7 @@ describe("ReactNativeTransport", () => {
     expect(out.message.length).toBe(1000);
     expect(out.breadcrumbs).toHaveLength(50);
     expect(out.exception?.values[0]?.stacktrace?.frames).toHaveLength(50);
-    expect(out.exception?.values[0]?.stacktrace?.frames.at(-1)?.function).toBe("fn79");
+    expect(out.exception?.values[0]?.stacktrace?.frames[49]?.function).toBe("fn79");
     // original untouched
     expect(event.exception?.values[0]?.stacktrace?.frames).toHaveLength(80);
 

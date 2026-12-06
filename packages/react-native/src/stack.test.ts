@@ -43,6 +43,18 @@ describe("parseReactNativeStack", () => {
     expect(frames[2]).toMatchObject({ filename: "index.bundle", lineno: 10, colno: 20 });
   });
 
+  it("replaces on-device file paths with app:///<bundle>", () => {
+    const frames = parseReactNativeStack(
+      [
+        "Error: x",
+        "    at run (/Users/someone/Library/Developer/Xcode/DerivedData/App/Build/Products/Release-iphonesimulator/main.jsbundle:59237:40)",
+        "    at go (file:///private/var/containers/Bundle/Application/1F2E/App.app/main.jsbundle:10:2)",
+      ].join("\n")
+    );
+    expect(frames.map((f) => f.abs_path)).toEqual(["app:///main.jsbundle", "app:///main.jsbundle"]);
+    expect(frames[1]).toMatchObject({ filename: "main.jsbundle", lineno: 59237, colno: 40 });
+  });
+
   it("marks node_modules frames as not in app", () => {
     const [frame] = parseReactNativeStack("Error\n    at f (http://h:8081/node_modules/lib/x.js:1:2)");
     expect(frame?.in_app).toBe(false);

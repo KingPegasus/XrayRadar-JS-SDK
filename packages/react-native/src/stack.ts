@@ -54,12 +54,13 @@ function parseLine(line: string): StackFrame | null {
   if (!lm) return null;
 
   const absPath = lm[1] ?? "";
+  const filename = normalizeFilename(absPath);
   return {
-    filename: normalizeFilename(absPath),
+    filename,
     function: functionName,
     lineno: parseInt(lm[2] ?? "0", 10) || 0,
     colno: lm[3] ? parseInt(lm[3], 10) || undefined : undefined,
-    abs_path: absPath,
+    abs_path: isFilePath(absPath) ? `app:///${filename}` : absPath,
     in_app: isInApp(absPath),
   };
 }
@@ -72,6 +73,15 @@ function normalizeFilename(path: string): string {
   const noQuery = path.split("?")[0] ?? path;
   const slash = noQuery.lastIndexOf("/");
   return slash >= 0 ? noQuery.slice(slash + 1) : noQuery;
+}
+
+/**
+ * On iOS the bundle frame is an absolute path on the device, which includes the app
+ * container UUID (or, on a simulator, the developer's user name). Report it as
+ * `app:///main.jsbundle` instead, so events carry no local paths and group across installs.
+ */
+function isFilePath(path: string): boolean {
+  return path.startsWith("/") || path.startsWith("file://");
 }
 
 function isInApp(path: string): boolean {

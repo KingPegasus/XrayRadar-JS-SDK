@@ -115,10 +115,10 @@ describe("ReactNativeClient", () => {
     g.HermesInternal = {};
     try {
       const transport = memoryTransport();
-      new ReactNativeClient({ transport, integrations: false }).captureMessage("hi", { level: "info" });
+      new ReactNativeClient({ transport, integrations: false, device: { model: "iPhone 17", name: "Test phone" } }).captureMessage("hi", { level: "info" });
       await tick();
       expect(transport.sent[0]?.contexts).toMatchObject({
-        device: { family: "iPhone", model: "iPhone" },
+        device: { family: "iPhone", model: "iPhone 17", name: "Test phone", screen_width: 1082 },
         os: { name: "iOS", version: "18.1" },
         runtime: { version: "0.80.0-rc.1", engine: "hermes" },
       });

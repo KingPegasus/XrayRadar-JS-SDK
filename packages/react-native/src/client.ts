@@ -6,6 +6,7 @@ import {
   shouldSample,
   type AppContext,
   type CaptureContextOptions,
+  type DeviceContext,
   type ClientOptions,
   type EventPayload,
   type Level,
@@ -34,6 +35,11 @@ export interface ReactNativeOptions extends Omit<ClientOptions, "integrations" |
   dist?: string;
   /** App name, version, build and bundle id (e.g. from `expo-application`). */
   app?: AppContext;
+  /**
+   * Extra device details, merged over what React Native reports. React Native only knows
+   * "iPhone"/"iPad" on iOS; pass e.g. `{ model: Device.modelName, name: Device.deviceName }` from `expo-device`.
+   */
+  device?: DeviceContext;
   /**
    * Storage for events that could not be sent, so they are retried after a restart,
    * including the event for a crash. Pass AsyncStorage (or anything with getItem/setItem).
@@ -105,6 +111,7 @@ export class ReactNativeClient {
     };
 
     this._contexts = collectContexts(options.app);
+    if (options.device) this._contexts.device = { ...this._contexts.device, ...options.device };
     this.scope.applyToContext({ environment: this.options.environment, release: this.options.release });
     if (options.dist) this.scope.setTag("dist", options.dist);
 

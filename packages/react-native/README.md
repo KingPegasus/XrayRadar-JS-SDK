@@ -12,7 +12,7 @@ It is plain JavaScript with no native module, so it works in Expo managed apps, 
 - **Uncaught JS errors**, through React Native's `ErrorUtils`. For a fatal error in a release build, the event is saved before React Native lets the app crash, then sent on the next launch if it could not go out in time.
 - **Unhandled promise rejections**, on Hermes (the default engine since React Native 0.70).
 - **Render errors**, with `ErrorBoundary`.
-- **Device context**: model, manufacturer, OS and version, screen size, React Native version and JS engine. The XrayRadar dashboard shows these in the event's Device panel.
+- **Device context**: model (Android; on iOS only "iPhone"/"iPad" unless you pass `device`), manufacturer, OS and version, screen size, React Native version and JS engine. The XrayRadar dashboard shows these in the event's Device panel.
 - **Breadcrumbs**: console calls, `fetch` requests (query strings removed), the app moving between foreground and background, and screen changes when you connect React Navigation or expo-router.
 - **Offline queue**: events that cannot be sent (no network, server error) are retried when the app comes back to the foreground and on the next launch. To keep them across restarts, pass a storage such as AsyncStorage.
 
@@ -129,6 +129,7 @@ await flush(); // retry queued events now
 | `environment` | `development` in dev, `production` in release | |
 | `release`, `dist` | — | App version and build number. `dist` is sent as a tag. |
 | `app` | — | `{ name, version, build, bundle_id }`, shown with each event. |
+| `device` | — | Extra device details merged over what React Native reports. On iOS React Native only knows "iPhone"/"iPad"; pass `{ model: Device.modelName }` from `expo-device` for the exact model. |
 | `storage` | memory only | `getItem`/`setItem`/`removeItem` store (AsyncStorage, MMKV wrapper…) for unsent events. |
 | `maxQueueSize` | `30` | Most events kept for retry; oldest are dropped first. |
 | `captureGlobalErrors` | `true` | Report uncaught errors via `ErrorUtils`. |

@@ -41,4 +41,18 @@ After changing the SDK, run `npm run build` at the repo root. For a release buil
 
 Use the **release** build to try the crash path. Tap **Throw uncaught error**: the app saves the event, then crashes. If the send did not finish in time, the event goes out on the next launch. Events show up in your XrayRadar project with device, OS and React Native details, breadcrumbs, and a `screen` tag.
 
+## Drive it from the command line
+
+Every button can also be triggered without tapping, which is how the SDK was tested on emulators and simulators:
+
+```bash
+# Android: deep link (no confirmation prompt)
+adb shell am start -a android.intent.action.VIEW -d "xrayradar-example://action/capture-exception"
+
+# iOS simulator: launch arguments run actions in order (deep links from simctl ask "Open in…?" first)
+xcrun simctl launch booted com.xrayradar.example.reactnative -xrayradarActions capture-exception,render-crash,details,throw
+```
+
+Action ids: `capture-exception`, `capture-message`, `breadcrumb`, `unhandled-rejection`, `render-crash`, `throw`, `flush`, `details`.
+
 `app.json` turns on `usesCleartextTraffic` so release builds can reach a local server over plain HTTP. A real app sending to `https://xrayradar.com` does not need it.

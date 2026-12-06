@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, Settings, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
@@ -54,7 +54,8 @@ function HomeScreen({ navigation }: NativeStackScreenProps<Routes, "Home">) {
   const [crash, setCrash] = useState(false);
 
   // One entry per capture path. Buttons run them, and so do deep links
-  // (xrayradar-example://action/<id>), so tests can drive the app from adb or simctl.
+  // (xrayradar-example://action/<id>, e.g. from adb) and iOS launch arguments (below),
+  // so tests can drive the app without tapping.
   const actions: Record<string, { label: string; run: () => void }> = {
     "capture-exception": {
       label: "Capture handled exception",
@@ -107,7 +108,20 @@ function HomeScreen({ navigation }: NativeStackScreenProps<Routes, "Home">) {
     };
     void Linking.getInitialURL().then(handle);
     const sub = Linking.addEventListener("url", ({ url }) => handle(url));
-    return () => sub.remove();
+
+    // iOS: `xcrun simctl launch <device> <bundle id> -xrayradarActions a,b,c` runs actions in order
+    // (launch arguments land in NSUserDefaults, which Settings reads), with no "Open in…?" prompt.
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (Platform.OS === "ios") {
+      const list = Settings.get("xrayradarActions");
+      if (typeof list === "string") {
+        list.split(",").forEach((id, i) => timers.push(setTimeout(() => actionsRef.current[id.trim()]?.run(), 1500 + i * 2500)));
+      }
+    }
+    return () => {
+      sub.remove();
+      timers.forEach(clearTimeout);
+    };
   }, []);
 
   return (
