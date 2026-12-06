@@ -258,6 +258,9 @@ describe("ReactNativeClient", () => {
       listeners["unhandledrejection"]?.({ reason: new Error("web rejected") });
       await tick();
       expect(transport.sent.map((e) => e.contexts?.tags?.["mechanism"])).toEqual(["onerror", "unhandledrejection"]);
+      expect(transport.sent[0]?.contexts?.os).toEqual({ name: "Web" });
+      expect(transport.sent[0]?.contexts?.runtime).toEqual({ name: "react-native-web", engine: "browser" });
+      expect(transport.sent[0]?.contexts?.device).toMatchObject({ family: "Web" });
       client.close();
       expect(Object.keys(listeners)).toEqual([]);
     } finally {

@@ -26,6 +26,11 @@ export function collectContexts(app?: AppContext): MobileContexts {
   }
   Object.assign(device, screenContext());
 
+  if (os === "web") {
+    // React Native Web: the browser runs the code, and it has no OS version or React Native version to report.
+    return withApp({ device, os: { name: "Web" }, runtime: { name: "react-native-web", engine: "browser" } }, app);
+  }
+
   const osContext: OsContext = { name: osName(os, c), version: osVersion(os, c) };
   if (os === "android" && typeof Platform.Version === "number") osContext["api_level"] = Platform.Version;
 
@@ -35,7 +40,11 @@ export function collectContexts(app?: AppContext): MobileContexts {
     engine: isHermes() ? "hermes" : "jsc",
   };
 
-  return app ? { device, os: osContext, runtime, app } : { device, os: osContext, runtime };
+  return withApp({ device, os: osContext, runtime }, app);
+}
+
+function withApp(contexts: MobileContexts, app?: AppContext): MobileContexts {
+  return app ? { ...contexts, app } : contexts;
 }
 
 export function screenContext(): Pick<DeviceContext, "screen_width" | "screen_height" | "screen_density"> {

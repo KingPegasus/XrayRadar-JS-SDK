@@ -11,14 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **@xrayradar/react-native**: new SDK for React Native and Expo (JavaScript errors only; native crashes are not captured yet). Requires React Native 0.72+ and React 18+.
   - Uncaught JS errors through `ErrorUtils`. In release builds, a fatal error is saved before React Native lets the app crash, and sent on the next launch if it could not go out in time.
-  - Unhandled promise rejections on Hermes. On Expo web, the window's `error` and `unhandledrejection` events.
+  - Unhandled promise rejections on Hermes. On Expo web, the window's `error` and `unhandledrejection` events; web events report OS `Web` and runtime `react-native-web`.
   - `ErrorBoundary` and `XrayRadarProvider` for React Native.
   - Device, OS and runtime context (model, manufacturer, OS version, screen size, React Native version, JS engine), shown in the dashboard's Device panel. A `device` option fills in what React Native cannot read, such as the exact iPhone model.
   - Breadcrumbs for console calls, `fetch` requests (query strings removed), foreground/background changes, and screen changes with React Navigation or expo-router (`trackNavigationContainer`).
   - Offline queue: events that could not be sent are retried when the app returns to the foreground and on the next launch. Pass a storage such as AsyncStorage to keep them across restarts. An event is given up after 5 server errors or 7 days, and the saved queue stays under about 1 MB.
   - Stack traces from Hermes and JavaScriptCore. On-device file paths become `app:///<bundle>`, so events carry no local paths and group across installs.
   - An invalid `dsn` turns the SDK off with a warning instead of throwing.
-- **Example**: `examples/react-native-expo`, an Expo app that runs each capture path from a button, a deep link (`xrayradar-example://action/<id>`) or, on iOS, a launch argument.
+- **Example**: `examples/react-native-expo`, an Expo app that runs each capture path from a button, a deep link (`xrayradar-example://action/<id>`) or, on iOS, a launch argument. It also runs in the browser with `npm run web`.
 - **@xrayradar/core**: `DeviceContext`, `OsContext`, `RuntimeContext` and `AppContext` types; `Scope` keeps these contexts.
 
 ### Fixed

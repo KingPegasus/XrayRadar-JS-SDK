@@ -35,7 +35,10 @@ The app needs a native build (`expo run`), not Expo Go, because it uses `expo-de
 npm run android            # debug build + Metro (red box on errors)
 npm run android:release    # release build: Hermes bytecode, fatal errors crash the app
 npm run ios                # macOS only
+npm run web                # Expo web in the browser (no native build)
 ```
+
+On web, the server must allow cross-origin requests from the page, and the DSN must use a host the browser can reach (`localhost`, not the emulator's `10.0.2.2`). Unsent events are kept in `localStorage`.
 
 After changing the SDK, run `npm run build` at the repo root. For a release build, also delete `android/app/build/generated/assets` first: Gradle does not see changes outside the app folder and would reuse the old JS bundle.
 
